@@ -11,6 +11,7 @@ from .serializers import (
     RegisterSerializer, UserSerializer, UserListSerializer,
     LoginSerializer, ChangePasswordSerializer,
 )
+from config.security_logging import log_auth_event, log_admin_event
 
 
 class RegisterView(generics.CreateAPIView):
@@ -45,6 +46,7 @@ class LoginView(APIView):
         success = serializer.is_valid()
 
         LoginLog.objects.create(username=username, ip=ip, success=success)
+        log_auth_event('LOGIN', username, ip, success=success)
 
         if not success:
             return Response(
@@ -118,6 +120,12 @@ class SuspendUserView(APIView):
         user.is_suspended = not user.is_suspended
         user.is_active = not user.is_suspended
         user.save()
+        log_admin_event(
+            'USER_SUSPEND_TOGGLE',
+            admin_id=request.user.id,
+            target=f'user:{pk}',
+            suspended=user.is_suspended,
+        )
         return Response(UserSerializer(user).data)
 
 

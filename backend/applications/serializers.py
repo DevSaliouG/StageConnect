@@ -3,6 +3,30 @@ from .models import Application
 from accounts.serializers import UserListSerializer
 from jobs.serializers import JobListSerializer
 
+MAX_CV_SIZE = 5 * 1024 * 1024  # 5 Mo
+
+ALLOWED_TRANSITIONS = {
+    'en_attente':     ['en_cours', 'refuse'],
+    'en_cours':       ['preselectionne', 'refuse'],
+    'preselectionne': ['accepte', 'refuse'],
+    'accepte':        [],
+    'refuse':         [],
+}
+
+
+def _validate_cv_file(file):
+    if file.size > MAX_CV_SIZE:
+        raise serializers.ValidationError(
+            "Le fichier CV ne doit pas dépasser 5 Mo."
+        )
+    # Vérification du magic number PDF (%PDF-)
+    header = file.read(5)
+    file.seek(0)
+    if header != b'%PDF-':
+        raise serializers.ValidationError(
+            "Seuls les fichiers PDF sont acceptés."
+        )
+
 
 class ApplicationSerializer(serializers.ModelSerializer):
     candidat_info = UserListSerializer(source='candidat', read_only=True)
@@ -23,6 +47,11 @@ class ApplicationCreateSerializer(serializers.ModelSerializer):
         model = Application
         fields = ['id', 'job', 'lettre_motivation', 'cv']
 
+    def validate_cv(self, file):
+        if file:
+            _validate_cv_file(file)
+        return file
+
     def validate_job(self, value):
         if value.status != 'publiee':
             raise serializers.ValidationError("Cette offre n'est plus disponible.")
@@ -38,9 +67,18 @@ class ApplicationCreateSerializer(serializers.ModelSerializer):
 
 
 class ApplicationStatusSerializer(serializers.ModelSerializer):
-    """OWASP A08 - Software/Data Integrity Failures:
-    no validation of allowed status transitions.
-    """
     class Meta:
         model = Application
         fields = ['status', 'notes_entreprise']
+
+    def validate_status(self, new_status):
+        current = self.instance.status if self.instance else None
+        if current is None:
+            return new_status
+        allowed = ALLOWED_TRANSITIONS.get(current, [])
+        if new_status not in allowed:
+            raise serializers.ValidationError(
+                f"Transition '{current}' → '{new_status}' non autorisée. "
+                f"Transitions possibles : {', '.join(allowed) or 'aucune'}."
+            )
+        return new_status

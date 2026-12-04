@@ -8,6 +8,7 @@ from .serializers import (
     ApplicationSerializer, ApplicationCreateSerializer,
     ApplicationStatusSerializer,
 )
+from config.security_logging import log_access_event
 
 
 class CandidatApplicationListView(generics.ListCreateAPIView):
@@ -56,12 +57,7 @@ class CompanyApplicationListView(generics.ListAPIView):
 
 
 class CompanyApplicationDetailView(generics.RetrieveUpdateAPIView):
-    """Mise à jour du statut d'une candidature par l'entreprise.
-
-    OWASP A08 - Software/Data Integrity Failures:
-    Aucune validation des transitions de statut autorisées.
-    OWASP A09 - Logging Failures: pas de journalisation des changements.
-    """
+    """Mise à jour du statut d'une candidature par l'entreprise."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get_serializer_class(self):
@@ -77,6 +73,17 @@ class CompanyApplicationDetailView(generics.RetrieveUpdateAPIView):
             ).select_related('job__company', 'candidat')
         except Exception:
             return Application.objects.none()
+
+    def perform_update(self, serializer):
+        previous_status = serializer.instance.status
+        serializer.save()
+        log_access_event(
+            'STATUS_CHANGE',
+            user_id=self.request.user.id,
+            resource=f'application:{serializer.instance.id}',
+            from_status=previous_status,
+            to_status=serializer.instance.status,
+        )
 
 
 class AdminApplicationListView(generics.ListAPIView):
@@ -125,6 +132,12 @@ class DownloadCVView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        log_access_event(
+            'CV_DOWNLOAD',
+            user_id=user.id,
+            resource=f'application:{pk}',
+            candidat=application.candidat.id,
+        )
         return FileResponse(
             cv_file.open('rb'),
             content_type='application/pdf',
