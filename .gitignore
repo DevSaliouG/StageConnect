@@ -52,3 +52,19 @@ htmlcov/
 .coverage.*
 coverage.xml
 *.cover
+
+# Docker local overrides
+docker-compose.override.yml
+
+# Pentest — fichiers générés (binaires volumineux)
+docs/pentest/**/*.pdf
+docs/pentest/*.pdf
+docs/pentest/evidence/
+docs/pentest/generate_*.py
+docs/pentest/zap-reports/*.json
+docs/pentest/zap-reports/*.yaml
+docs/pentest/zap-reports/*.pdf
+
+# Logs
+logs/
+*.log
