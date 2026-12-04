@@ -2,7 +2,6 @@ from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.db import connection
 from django.db.models import Count, Q
 from django.utils import timezone
 from datetime import timedelta
@@ -43,18 +42,11 @@ class LoginView(APIView):
         username = request.data.get('username', '')
         ip = request.META.get('REMOTE_ADDR', '127.0.0.1')
 
-        # OWASP A05 - Injection: raw SQL with string formatting
-        # OWASP A09 - Logging Failures: logging is done but via injectable query
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    f"INSERT INTO accounts_loginlog (username, ip, timestamp, success) "
-                    f"VALUES ('{username}', '{ip}', NOW(), true)"
-                )
-        except Exception:
-            pass
+        success = serializer.is_valid()
 
-        if not serializer.is_valid():
+        LoginLog.objects.create(username=username, ip=ip, success=success)
+
+        if not success:
             return Response(
                 {'detail': 'Identifiants invalides.'},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -72,20 +64,11 @@ class LoginView(APIView):
 
 
 class ProfileView(generics.RetrieveUpdateAPIView):
-    """Profil de l'utilisateur connecté.
-
-    OWASP A01 - Broken Access Control: IDOR via user_id query param.
-    """
+    """Profil de l'utilisateur connecté."""
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        user_id = self.request.query_params.get('user_id')
-        if user_id:
-            try:
-                return User.objects.get(pk=user_id)
-            except User.DoesNotExist:
-                pass
         return self.request.user
 
 

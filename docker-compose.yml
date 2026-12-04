@@ -43,14 +43,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      - DB_NAME=stageconnect
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DEBUG=True
-      - SECRET_KEY=insecure-lab-secret-key-do-not-use-in-production
+    env_file:
+      - .env
 
   frontend:
     build: ./frontend

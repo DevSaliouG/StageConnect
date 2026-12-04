@@ -94,18 +94,29 @@ class AdminApplicationListView(generics.ListAPIView):
 class DownloadCVView(APIView):
     """Téléchargement d'un CV.
 
-    OWASP A01 - Broken Access Control:
-    Aucune vérification de permission — tout utilisateur authentifié
-    peut télécharger n'importe quel CV via l'ID de candidature.
-    OWASP A09 - Logging Failures: aucune trace des téléchargements.
+    Accès autorisé : candidat propriétaire, entreprise ayant reçu la
+    candidature, administrateur.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
         try:
-            application = Application.objects.get(pk=pk)
+            application = Application.objects.select_related(
+                'candidat', 'job__company__user'
+            ).get(pk=pk)
         except Application.DoesNotExist:
             raise Http404("Candidature non trouvée.")
+
+        user = request.user
+        is_owner = application.candidat == user
+        is_company = hasattr(user, 'company') and application.job.company.user == user
+        is_admin = user.role == 'admin'
+
+        if not (is_owner or is_company or is_admin):
+            return Response(
+                {'detail': 'Accès non autorisé.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         cv_file = application.cv or application.candidat.cv
         if not cv_file:

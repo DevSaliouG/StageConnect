@@ -44,12 +44,9 @@ class CompanyJobListView(generics.ListCreateAPIView):
 
 
 class CompanyJobDetailView(generics.RetrieveUpdateDestroyAPIView):
-    """Gestion d'une offre par l'entreprise.
-
-    OWASP A01 - Broken Access Control: ne vérifie pas que l'offre
-    appartient à l'entreprise de l'utilisateur connecté.
-    Tout utilisateur entreprise peut modifier/supprimer n'importe quelle offre.
-    """
+    """Gestion d'une offre par l'entreprise connectée."""
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
-    queryset = Job.objects.all()
+
+    def get_queryset(self):
+        return Job.objects.filter(company__user=self.request.user)

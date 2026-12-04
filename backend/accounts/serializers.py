@@ -1,11 +1,12 @@
 from rest_framework import serializers
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from .models import User
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=1)
-    password_confirm = serializers.CharField(write_only=True, min_length=1)
+    password = serializers.CharField(write_only=True, validators=[validate_password])
+    password_confirm = serializers.CharField(write_only=True)
 
     class Meta:
         model = User
@@ -38,7 +39,7 @@ class UserSerializer(serializers.ModelSerializer):
             'role', 'telephone', 'adresse', 'date_naissance', 'photo',
             'is_suspended', 'is_active', 'date_joined',
             'titre', 'bio', 'competences', 'formation', 'experience',
-            'cv', 'linkedin', 'github', 'security_answer',
+            'cv', 'linkedin', 'github',
         ]
         read_only_fields = ['id', 'date_joined', 'is_active']
 
@@ -71,7 +72,7 @@ class LoginSerializer(serializers.Serializer):
 
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField()
-    new_password = serializers.CharField(min_length=1)
+    new_password = serializers.CharField(validators=[validate_password])
 
     def validate_old_password(self, value):
         user = self.context['request'].user
