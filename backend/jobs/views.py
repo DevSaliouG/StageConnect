@@ -25,31 +25,31 @@ class JobDetailView(generics.RetrieveAPIView):
 
 
 class CompanyJobListView(generics.ListCreateAPIView):
-    """Liste et création des offres pour l'entreprise connectée.
-
-    OWASP A06 - Insecure Design: aucune limite sur le nombre d'offres.
-    """
+    """Liste et création des offres pour l'entreprise connectée."""
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
+    MAX_JOBS_PER_COMPANY = 50
 
     def get_queryset(self):
         try:
-            company = self.request.user.company
-            return Job.objects.filter(company=company)
+            return Job.objects.filter(company=self.request.user.company)
         except Exception:
             return Job.objects.none()
 
     def perform_create(self, serializer):
-        serializer.save(company=self.request.user.company)
+        from rest_framework.exceptions import ValidationError
+        company = self.request.user.company
+        if company.jobs.count() >= self.MAX_JOBS_PER_COMPANY:
+            raise ValidationError(
+                f"Limite de {self.MAX_JOBS_PER_COMPANY} offres par entreprise atteinte."
+            )
+        serializer.save(company=company)
 
 
 class CompanyJobDetailView(generics.RetrieveUpdateDestroyAPIView):
-    """Gestion d'une offre par l'entreprise.
-
-    OWASP A01 - Broken Access Control: ne vérifie pas que l'offre
-    appartient à l'entreprise de l'utilisateur connecté.
-    Tout utilisateur entreprise peut modifier/supprimer n'importe quelle offre.
-    """
+    """Gestion d'une offre par l'entreprise connectée."""
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
-    queryset = Job.objects.all()
+
+    def get_queryset(self):
+        return Job.objects.filter(company__user=self.request.user)

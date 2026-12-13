@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.hashers import make_password, check_password
 from django.db import models
 
 
@@ -26,8 +27,14 @@ class User(AbstractUser):
     linkedin = models.URLField(blank=True)
     github = models.URLField(blank=True)
 
-    # OWASP A04 - Cryptographic Failures: security answer stored in plaintext
-    security_answer = models.CharField(max_length=200, blank=True)
+    # Réponse de sécurité — stockée hachée (PBKDF2)
+    security_answer_hash = models.CharField(max_length=255, blank=True)
+
+    def set_security_answer(self, answer):
+        self.security_answer_hash = make_password(answer.lower().strip())
+
+    def check_security_answer(self, answer):
+        return check_password(answer.lower().strip(), self.security_answer_hash)
 
     def __str__(self):
         return f"{self.get_full_name()} ({self.role})"

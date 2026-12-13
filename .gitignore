@@ -52,3 +52,14 @@ htmlcov/
 .coverage.*
 coverage.xml
 *.cover
+
+# Docker local overrides
+docker-compose.override.yml
+
+# Pentest — fichiers temporaires
+docs/pentest/zap-reports/*.json
+docs/pentest/zap-reports/*.yaml
+
+# Logs
+logs/
+*.log
